@@ -1,0 +1,114 @@
+def substitute(literal, substitution):
+    for var, value in substitution.items():
+        literal = literal.replace("(" + var + ")", "(" + value + ")")
+        literal = literal.replace(var + ",", value + ",")
+    return literal
+
+
+def unify(l1, l2):
+    if l1.startswith("~"):
+        l1 = l1[1:]
+    if l2.startswith("~"):
+        l2 = l2[1:]
+
+    if "(" not in l1 or "(" not in l2:
+        return {} if l1 == l2 else None
+
+    p1, a1 = l1.split("(")
+    p2, a2 = l2.split("(")
+
+    if p1 != p2:
+        return None
+
+    a1 = a1.rstrip(")")
+    a2 = a2.rstrip(")")
+
+    if a1 == a2:
+        return {}
+
+    if a1.islower():
+        return {a1: a2}
+    if a2.islower():
+        return {a2: a1}
+
+    return None
+
+
+def resolve(c1, c2):
+    for l1 in c1:
+        for l2 in c2:
+
+            if l1.startswith("~") != l2.startswith("~"):
+
+                theta = unify(l1, l2)
+
+                if theta is not None:
+                    remaining = (set(c1) - {l1}) | (set(c2) - {l2})
+
+                    result = set()
+                    for literal in remaining:
+                        result.add(substitute(literal, theta))
+
+                    return result, theta, l1, l2
+
+    return None, None, None, None
+
+
+def resolution(clauses):
+
+    print("STEP 1: Initial Clauses")
+    for i, c in enumerate(clauses, 1):
+        print("C" + str(i), c)
+
+    step = 2
+
+    while True:
+        new_clauses = []
+        current = list(clauses)
+
+        for i in range(len(current)):
+            for j in range(i + 1, len(current)):
+
+                c1 = current[i]
+                c2 = current[j]
+
+                result, theta, l1, l2 = resolve(c1, c2)
+
+                if result is not None:
+
+                    print("\nSTEP", step)
+                    print("Selected:", c1, "and", c2)
+                    print("Complementary literals:", l1, "and", l2)
+                    print("MGU:", theta)
+                    print("Resolvent:", result)
+
+                    step += 1
+
+                    if not result:
+                        print("\nEmpty clause obtained!")
+                        print("Contradiction found!")
+                        print("GOAL PROVED")
+                        return True
+
+                    result = frozenset(result)
+
+                    if result not in clauses and result not in new_clauses:
+                        new_clauses.append(result)
+
+        if not new_clauses:
+            print("\nNo new clauses generated.")
+            print("GOAL NOT PROVED")
+            return False
+
+        clauses.extend(new_clauses)
+
+
+# Main program
+
+clauses = [
+    frozenset(["~Human(x)", "Mortal(x)"]),
+    frozenset(["Human(Socrates)"]),
+    frozenset(["~Mortal(Socrates)"])
+]
+
+resolution(clauses)
