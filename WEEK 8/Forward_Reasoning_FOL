@@ -1,0 +1,231 @@
+
+# FORWARD CHAINING ALGORITHM
+
+from dataclasses import dataclass
+
+
+# Represent a logical statement
+@dataclass(frozen=True)
+class Atom:
+    predicate: str
+    args: tuple
+
+
+# Represent a logical rule
+@dataclass
+class Rule:
+    premises: list
+    conclusion: Atom
+
+
+# Check whether a term is a variable
+def is_variable(x):
+    return isinstance(x, str) and x.startswith("?")
+
+
+# Follow existing substitutions
+def walk(x, theta):
+    while is_variable(x) and x in theta:
+        x = theta[x]
+    return x
+
+
+# Unify two terms
+def unify(x, y, theta):
+    x = walk(x, theta)
+    y = walk(y, theta)
+
+    if x == y:
+        return theta
+
+    if is_variable(x):
+        theta = theta.copy()
+        theta[x] = y
+        return theta
+
+    if is_variable(y):
+        theta = theta.copy()
+        theta[y] = x
+        return theta
+
+    return None
+
+
+# Unify two logical statements
+def unify_atom(a, b, theta=None):
+    if theta is None:
+        theta = {}
+
+    if a.predicate != b.predicate:
+        return None
+
+    if len(a.args) != len(b.args):
+        return None
+
+    for x, y in zip(a.args, b.args):
+        theta = unify(x, y, theta)
+
+        if theta is None:
+            return None
+
+    return theta
+
+
+# Apply substitutions to a logical statement
+def substitute(atom, theta):
+    return Atom(
+        atom.predicate,
+        tuple(walk(x, theta) for x in atom.args)
+    )
+
+
+# Rename variables to avoid conflicts
+def standardize(rule, suffix):
+    variables = {}
+
+    def rename(atom):
+        new_args = []
+
+        for x in atom.args:
+            if is_variable(x):
+                if x not in variables:
+                    variables[x] = x + "_" + str(suffix)
+                new_args.append(variables[x])
+            else:
+                new_args.append(x)
+
+        return Atom(atom.predicate, tuple(new_args))
+
+    return Rule(
+        [rename(p) for p in rule.premises],
+        rename(rule.conclusion)
+    )
+
+
+# Find all substitutions that satisfy the rule premises
+def match_premises(premises, facts, theta=None):
+    if theta is None:
+        theta = {}
+
+    if not premises:
+        return [theta]
+
+    first = substitute(premises[0], theta)
+    remaining = premises[1:]
+
+    results = []
+
+    for fact in facts:
+        new_theta = unify_atom(first, fact, theta)
+
+        if new_theta is not None:
+            results.extend(
+                match_premises(remaining, facts, new_theta)
+            )
+
+    return results
+
+
+# Main Forward Chaining Algorithm
+def fol_fc_ask(KB, rules, query):
+
+    # Check whether query is already known
+    for fact in KB:
+        result = unify_atom(query, fact)
+
+        if result is not None:
+            return True, result
+
+    iteration = 0
+
+    while True:
+
+        new = set()
+
+        # Apply every rule
+        for rule in rules:
+
+            iteration += 1
+
+            # Standardize variables apart
+            fresh_rule = standardize(rule, iteration)
+
+            # Find substitutions satisfying premises
+            substitutions = match_premises(
+                fresh_rule.premises, KB
+            )
+
+            for theta in substitutions:
+
+                # Generate new conclusion
+                q = substitute(
+                    fresh_rule.conclusion, theta
+                )
+
+                # Ignore non-ground conclusions
+                if any(is_variable(x) for x in q.args):
+                    continue
+
+                # Skip facts already known
+                if q in KB or q in new:
+                    continue
+
+                # Check whether conclusion answers query
+                result = unify_atom(query, q)
+
+                if result is not None:
+                    return True, result
+
+                new.add(q)
+
+        # No new facts means inference is complete
+        if not new:
+            return False, None
+
+        # Update knowledge base
+        KB.extend(new)
+
+
+# ---------------------------------
+# EXAMPLE
+# ---------------------------------
+
+# Initial facts
+KB = [
+    Atom("Human", ("John",)),
+    Atom("Human", ("Mary",)),
+    Atom("Parent", ("John", "Mary"))
+]
+
+# Rules
+rules = [
+
+    # Human(x) -> Mortal(x)
+    Rule(
+        [Atom("Human", ("?x",))],
+        Atom("Mortal", ("?x",))
+    ),
+
+    # Parent(x,y) -> Child(y,x)
+    Rule(
+        [Atom("Parent", ("?x", "?y"))],
+        Atom("Child", ("?y", "?x"))
+    )
+]
+
+# Query
+query = Atom("Mortal", ("John",))
+
+# Run algorithm
+answer, substitution = fol_fc_ask(
+    KB, rules, query
+)
+
+print("Query:", query)
+print("Answer:", answer)
+print("Substitution:", substitution)
+
+print("\nFinal Knowledge Base:")
+
+for fact in KB:
+    print(fact)
