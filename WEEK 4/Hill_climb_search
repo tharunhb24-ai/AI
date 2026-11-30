@@ -1,0 +1,78 @@
+import random
+
+def heuristic(board):
+   
+    n = len(board)
+    conflicts = 0
+
+    for i in range(n):
+        for j in range(i + 1, n):
+            if board[i] == board[j] or abs(board[i] - board[j]) == abs(i - j):
+                conflicts += 1
+
+    return conflicts
+
+
+def hill_climbing(n):
+   
+    board = [random.randint(0, n - 1) for _ in range(n)]
+    print("Current State:\n")
+    print(board)
+
+    while True:
+        current_h = heuristic(board)
+
+        if current_h == 0:
+            return board
+
+        best_board = board[:]
+        best_h = current_h
+
+        for col in range(n):
+            original_row = board[col]
+
+            for row in range(n):
+                if row == original_row:
+                    continue
+
+                board[col] = row
+                h = heuristic(board)
+
+                if h < best_h:
+                    best_h = h
+                    best_board = board[:]
+
+            board[col] = original_row
+
+        
+        if best_h >= current_h:
+            return None
+
+        board = best_board
+
+
+def print_board(board):
+    n = len(board)
+
+    for row in range(n):
+        print(" ".join(
+            "Q" if board[col] == row else "."
+            for col in range(n)
+        ))
+
+
+# Main 
+n = int(input("Enter number of queens: "))
+
+if n < 1:
+    print("N must be at least 1.")
+else:
+    solution = hill_climbing(n)
+
+    if solution is not None:
+        print("\nSolution found:")
+        print("Board:", solution)
+        print_board(solution)
+        print("Conflicts:", heuristic(solution))
+    else:
+        print("\nLocal minimum reached. Restart and try again.")
