@@ -1,0 +1,32 @@
+
+from itertools import product
+
+print("P Q R | Q->P | P->~Q | Q|R | KB")
+print("-" * 38)
+
+models = []
+
+for P, Q, R in product([True, False], repeat=3):
+    s1 = (not Q) or P       # Q -> P
+    s2 = (not P) or (not Q) # P -> ~Q
+    s3 = Q or R             # Q OR R
+
+    KB = s1 and s2 and s3
+
+    print(
+        f"{P!s:<5} {Q!s:<5} {R!s:<5} | "
+        f"{s1!s:<5} | {s2!s:<6} | {s3!s:<3} | {KB}"
+    )
+
+    if KB:
+        models.append((P, Q, R))
+
+# Check entailments
+entails_R = all(R for P, Q, R in models)
+entails_R_implies_P = all((not R) or P for P, Q, R in models)
+entails_Q_implies_R = all((not Q) or R for P, Q, R in models)
+
+print("\nModels of KB:", models)
+print("KB entails R:", entails_R)
+print("KB entails R -> P:", entails_R_implies_P)
+print("KB entails Q -> R:", entails_Q_implies_R)
