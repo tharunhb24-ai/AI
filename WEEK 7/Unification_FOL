@@ -1,0 +1,114 @@
+
+def is_variable(x):
+    """Check whether a term is a variable."""
+    return isinstance(x, str) and x[0].islower()
+
+
+def occurs_check(var, term, subst):
+    """Check whether a variable occurs in a term."""
+    term = substitute(term, subst)
+
+    if var == term:
+        return True
+
+    if isinstance(term, tuple):
+        return any(occurs_check(var, t, subst) for t in term[1:])
+
+    return False
+
+
+def substitute(term, subst):
+    """Apply substitutions recursively."""
+    if isinstance(term, str) and term in subst:
+        return substitute(subst[term], subst)
+
+    if isinstance(term, tuple):
+        return (term[0],) + tuple(
+            substitute(t, subst) for t in term[1:]
+        )
+
+    return term
+
+
+def unify_var(var, x, subst):
+    """Unify a variable with another term."""
+    if var in subst:
+        return unify(subst[var], x, subst)
+
+    if isinstance(x, str) and x in subst:
+        return unify(var, subst[x], subst)
+
+    if occurs_check(var, x, subst):
+        return None
+
+    subst[var] = x
+    return subst
+
+
+def unify(x, y, subst=None):
+    """Unification algorithm."""
+    if subst is None:
+        subst = {}
+
+    x = substitute(x, subst)
+    y = substitute(y, subst)
+
+    # If both terms are identical
+    if x == y:
+        return subst
+
+    # If x is a variable
+    if is_variable(x):
+        return unify_var(x, y, subst)
+
+    # If y is a variable
+    if is_variable(y):
+        return unify_var(y, x, subst)
+
+    # If both are compound expressions
+    if isinstance(x, tuple) and isinstance(y, tuple):
+        if x[0] != y[0] or len(x) != len(y):
+            return None
+
+        for a, b in zip(x[1:], y[1:]):
+            subst = unify(a, b, subst)
+
+            if subst is None:
+                return None
+
+        return subst
+
+    # Unification fails
+    return None
+
+
+# Examples
+if __name__ == "__main__":
+
+    # Example 1: P(x, a) and P(b, a)
+    expr1 = ("P", "x", "a")
+    expr2 = ("P", "b", "a")
+
+    result = unify(expr1, expr2)
+    print("Example 1:", result)
+
+    # Example 2: P(x, f(y)) and P(a, f(b))
+    expr1 = ("P", "x", ("f", "y"))
+    expr2 = ("P", "a", ("f", "b"))
+
+    result = unify(expr1, expr2)
+    print("Example 2:", result)
+
+    # Example 3: P(x, x) and P(a, b)
+    expr1 = ("P", "x", "x")
+    expr2 = ("P", "a", "b")
+
+    result = unify(expr1, expr2)
+    print("Example 3:", result)
+
+    # Example 4: Occurs check
+    expr1 = "x"
+    expr2 = ("f", "x")
+
+    result = unify(expr1, expr2)
+    print("Example 4:", result)
